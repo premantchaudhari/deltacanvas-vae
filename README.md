@@ -6,7 +6,7 @@
 
 DeltaCanvas-VAE ships two unified, zero-retraining modes using exact stock weights and fused Triton kernels:
 1. **Temporal Delta Mode (`enable_deltacanvas`):** Accelerates T2V/I2V decoding by **up to 4.12× vs stock `diffusers`** and **up to 2.09× vs `torch.compile`** on talking-head and tripod scenes, while running **720p cleanly on 24 GB GPUs (`12.6–15.4 GB` VRAM, zero OOM)**.
-2. **Masked Edit Mode (`decode_masked` / `DeltaCanvas-Edit`):** For lip-sync, video inpainting, AI dubbing, and `Wan-VACE`. Decodes only the edited mask (+ 32 px receptive-field halo) with **bit-exact parity (`54–63 dB` MaskPSNR, `49–61 dB` SeamPSNR)**—achieving **3.88×–6.67× vs stock `diffusers`** and **1.91×–2.65× vs `torch.compile`** **even on 100% moving cameras with gliding moving masks**.
+2. **Masked Edit Mode (`decode_masked` / `DeltaCanvas-Edit`):** For lip-sync, video inpainting, AI dubbing, and `Wan-VACE`. Decodes only the edited mask (+ 32 px receptive-field halo) with **visually lossless BF16 parity (`54–63 dB` MaskPSNR, `49–61 dB` SeamPSNR)**—achieving **3.88×–6.67× vs stock `diffusers`** and **1.91×–2.65× vs `torch.compile`** **even on 100% moving cameras with gliding moving masks**.
 
 ## Quickstart
 
@@ -43,8 +43,7 @@ video = decode_masked(
     z_edit=edited_latents,
     source_video=original_video,  # (1, 3, T_rgb, H_rgb, W_rgb) in [-1, 1]
     mask_lat=edit_mask,
-    halo_blocks=1,                # 1-block (32 px) halo is bit-exact (54-63 dB)
-)
+    halo_blocks=1,                # 1-block (32 px) halo gives visually lossless BF16 parity (54-63 dB)
 ```
 
 ## Benchmarks (Real DiT Latents, 49 Frames, BF16)
