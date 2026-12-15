@@ -5,7 +5,7 @@ from .decoder import DeltaCanvasWanDecoder
 from .edit_decoder import DeltaCanvasEditDecoder
 from .patch import decode_masked, disable_deltacanvas, enable_deltacanvas
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "__version__",

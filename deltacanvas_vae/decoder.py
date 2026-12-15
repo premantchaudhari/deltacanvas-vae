@@ -66,6 +66,8 @@ class DeltaCanvasWanDecoder:
         self.w_cl3d: Dict[str, torch.Tensor] = {}
         self.w_cl2d: Dict[str, torch.Tensor] = {}
         self.norm_params: Dict[str, Tuple[torch.Tensor, Optional[torch.Tensor], float]] = {}
+        self._cached_device: Optional[torch.device] = None
+        self._cached_dtype: Optional[torch.dtype] = None
         self.refresh_weights()
 
     def refresh_weights(self) -> None:
@@ -73,6 +75,8 @@ class DeltaCanvasWanDecoder:
         self.w_cl3d.clear()
         self.w_cl2d.clear()
         self.norm_params.clear()
+        self._cached_device = None
+        self._cached_dtype = None
         for name, mod in self.dec.named_modules():
             if isinstance(mod, nn.Conv3d):
                 self.w_cl3d[name] = mod.weight.detach().to(memory_format=torch.channels_last_3d)
@@ -87,6 +91,14 @@ class DeltaCanvasWanDecoder:
                     else None
                 )
                 self.norm_params[name] = (g, b, float(mod.scale))
+        if self.w_cl3d:
+            sample_w = next(iter(self.w_cl3d.values()))
+            self._cached_device = sample_w.device
+            self._cached_dtype = sample_w.dtype
+
+    def _ensure_weights_synced(self, device: torch.device, dtype: torch.dtype) -> None:
+        if self._cached_device != device or self._cached_dtype != dtype:
+            self.refresh_weights()
 
     @staticmethod
     def _get_scratch(
@@ -240,6 +252,7 @@ class DeltaCanvasWanDecoder:
             raise ValueError(f"Expected 5D latent tensor (B, C, T, H, W), got shape {tuple(z.shape)}")
         if not z.is_cuda:
             raise ValueError("DeltaCanvasWanDecoder requires a CUDA tensor.")
+        self._ensure_weights_synced(z.device, z.dtype)
 
         tau_val = self.config.tau if tau is None else tau
         gamma_val = self.config.gamma if gamma is None else gamma

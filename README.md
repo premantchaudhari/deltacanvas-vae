@@ -1,4 +1,4 @@
-# DeltaCanvas-VAE (`v0.2.1`)
+# DeltaCanvas-VAE (`v0.2.2`)
 
 **Training-free, block-sparse 3D Causal Conv VAE decoder for Wan 2.1 (16-ch) and Wan 2.2 TI2V-5B (48-ch) (`AutoencoderKLWan`).**
 
@@ -53,7 +53,7 @@ All numbers below are real end-to-end GPU wall-clock timings compared against st
 
 ### Wan 2.2 TI2V-5B (48-ch `WanResidualUpBlock` + `DupUp3D` + `patch_size=2`, NVIDIA L4, 480p)
 
-| Mode & Scene | Stock Wan 2.2 | `torch.compile` | DeltaCanvas (`v0.2.1`) | vs Stock / vs `compile` | PSNR |
+| Mode & Scene | Stock Wan 2.2 | `torch.compile` | DeltaCanvas (`v0.2.2`) | vs Stock / vs `compile` | PSNR |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 0%-Skip Sanity Check (`tau=-1.0`) | 11,381 ms (4.3 FPS) | 7,011 ms (7.0 FPS) | dense sanity | — | **65.25 dB** |
 | Temporal Mode — `talking_head_real` | 11,381 ms (4.3 FPS) | 7,011 ms (7.0 FPS) | **5,981 ms (8.2 FPS)** | **1.90× / 1.17×** | **49.57 dB** |

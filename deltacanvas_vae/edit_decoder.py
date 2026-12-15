@@ -34,12 +34,16 @@ class DeltaCanvasEditDecoder:
         self.w_cl3d: Dict[str, torch.Tensor] = {}
         self.w_cl2d: Dict[str, torch.Tensor] = {}
         self.norm_params: Dict[str, Tuple[torch.Tensor, Optional[torch.Tensor], float]] = {}
+        self._cached_device: Optional[torch.device] = None
+        self._cached_dtype: Optional[torch.dtype] = None
         self.refresh_weights()
 
     def refresh_weights(self) -> None:
         self.w_cl3d.clear()
         self.w_cl2d.clear()
         self.norm_params.clear()
+        self._cached_device = None
+        self._cached_dtype = None
         for name, mod in self.dec.named_modules():
             if isinstance(mod, nn.Conv3d):
                 self.w_cl3d[name] = mod.weight.detach().to(memory_format=torch.channels_last_3d)
@@ -54,6 +58,14 @@ class DeltaCanvasEditDecoder:
                     else None
                 )
                 self.norm_params[name] = (g, b, float(mod.scale))
+        if self.w_cl3d:
+            sample_w = next(iter(self.w_cl3d.values()))
+            self._cached_device = sample_w.device
+            self._cached_dtype = sample_w.dtype
+
+    def _ensure_weights_synced(self, device: torch.device, dtype: torch.dtype) -> None:
+        if self._cached_device != device or self._cached_dtype != dtype:
+            self.refresh_weights()
 
     @staticmethod
     def _get_zero_buf(
@@ -67,6 +79,8 @@ class DeltaCanvasEditDecoder:
         if buf is None or buf.shape != shape or buf.dtype != dtype or buf.device != device:
             buf = torch.zeros(shape, device=device, dtype=dtype)
             state["scratch"][name] = buf
+        else:
+            buf.zero_()
         return buf
 
     def _run_masked_conv3d(
@@ -162,21 +176,26 @@ class DeltaCanvasEditDecoder:
         mask_lat: torch.Tensor,
         halo_blocks: int = 1,
         return_stats: bool = False,
+        alpha_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor | Tuple[torch.Tensor, float]:
         if z_edit.ndim != 5:
             raise ValueError(f"Expected 5D z_edit (B, C, T, H, W), got {tuple(z_edit.shape)}")
         if not z_edit.is_cuda:
             raise ValueError("DeltaCanvasEditDecoder requires CUDA tensors.")
+        self._ensure_weights_synced(z_edit.device, z_edit.dtype)
 
         if z_edit.shape[0] == 1:
-            out, act_frac = self._decode_masked_single(z_edit, source_video, mask_lat, halo_blocks)
+            out, act_frac = self._decode_masked_single(
+                z_edit, source_video, mask_lat, halo_blocks, alpha_mask=alpha_mask
+            )
             return (out, act_frac) if return_stats else out
 
         outs: List[torch.Tensor] = []
         fracs: List[float] = []
         for b_idx in range(z_edit.shape[0]):
+            am_b = alpha_mask[b_idx : b_idx + 1] if (alpha_mask is not None and alpha_mask.ndim == 5) else alpha_mask
             out_b, frac_b = self._decode_masked_single(
-                z_edit[b_idx : b_idx + 1], source_video[b_idx : b_idx + 1], mask_lat, halo_blocks
+                z_edit[b_idx : b_idx + 1], source_video[b_idx : b_idx + 1], mask_lat, halo_blocks, alpha_mask=am_b
             )
             outs.append(out_b)
             fracs.append(frac_b)
@@ -189,6 +208,7 @@ class DeltaCanvasEditDecoder:
         source_video: torch.Tensor,
         mask_lat: torch.Tensor,
         halo_blocks: int,
+        alpha_mask: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, float]:
         self.vae.clear_cache()
         x_all = self.vae.post_quant_conv(z_edit)
@@ -434,8 +454,15 @@ class DeltaCanvasEditDecoder:
             m_c = F.interpolate(mask_seq[c_idx].float()[None, None], size=(H_rgb, W_rgb), mode="nearest")[0, 0]
             reps = 1 if c_idx == 0 else 4
             m_rgb_chunks.append(m_c.unsqueeze(0).expand(reps, -1, -1))
-        mask_rgb_seq = torch.cat(m_rgb_chunks, dim=0)
-        composited = torch.where(mask_rgb_seq[None, None] > 0.5, decoded_sparse, source_video)
+        src_video = source_video.to(device=decoded_sparse.device, dtype=decoded_sparse.dtype)
+        if alpha_mask is not None:
+            a = alpha_mask.to(device=decoded_sparse.device, dtype=decoded_sparse.dtype).clamp(0.0, 1.0)
+            while a.ndim < 5:
+                a = a.unsqueeze(0)
+            composited = decoded_sparse * a + src_video * (1.0 - a)
+        else:
+            mask_rgb_seq = torch.cat(m_rgb_chunks, dim=0)
+            composited = torch.where(mask_rgb_seq[None, None] > 0.5, decoded_sparse, src_video)
 
         state["scratch"].clear()
         state["hist_2f"].clear()

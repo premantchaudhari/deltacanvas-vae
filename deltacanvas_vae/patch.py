@@ -38,7 +38,13 @@ def enable_deltacanvas(
     vae._deltacanvas_last_active_ratios = []  # type: ignore[attr-defined]
 
     def _patched_decode(z: torch.Tensor, return_dict: bool = True):
-        if not z.is_cuda or getattr(vae, "use_tiling", False):
+        if (
+            not z.is_cuda
+            or getattr(vae, "use_tiling", False)
+            or z.ndim != 5
+            or z.shape[3] < 4
+            or z.shape[4] < 4
+        ):
             return vae._deltacanvas_orig_decode(z, return_dict=return_dict)  # type: ignore[attr-defined]
 
         dec, ratios = engine.decode(z, return_stats=True)
@@ -72,14 +78,18 @@ def decode_masked(
     mask_lat: torch.Tensor,
     halo_blocks: int = 1,
     block_size: int = 4,
+    alpha_mask: Optional[torch.Tensor] = None,
 ) -> torch.Tensor:
     """Decode only the masked region of ``z_edit`` and composite onto ``source_video``.
 
     Caches the ``DeltaCanvasEditDecoder`` on ``vae`` for zero-overhead repeated calls.
-    Supports both static ``(H_lat, W_lat)`` and moving ``(T_lat, H_lat, W_lat)`` masks.
+    Supports both static ``(H_lat, W_lat)`` and moving ``(T_lat, H_lat, W_lat)`` masks,
+    plus an optional full-resolution feathered ``alpha_mask`` in ``[0, 1]``.
     """
     engine: Optional[DeltaCanvasEditDecoder] = getattr(vae, "_deltacanvas_edit_engine", None)
     if engine is None or engine.block_size_lat != block_size:
         engine = DeltaCanvasEditDecoder(vae, block_size_lat=block_size)
         vae._deltacanvas_edit_engine = engine  # type: ignore[attr-defined]
-    return engine.decode_masked(z_edit, source_video, mask_lat, halo_blocks=halo_blocks)
+    return engine.decode_masked(
+        z_edit, source_video, mask_lat, halo_blocks=halo_blocks, alpha_mask=alpha_mask
+    )

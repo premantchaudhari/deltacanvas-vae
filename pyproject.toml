@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deltacanvas-vae"
-version = "0.2.1"
+version = "0.2.2"
 description = "Training-free block-sparse 3D Causal Conv VAE decoder (Temporal Delta + Masked Edit modes) for Wan 2.1 (16-ch) and Wan 2.2 TI2V-5B (48-ch)."
 readme = "README.md"
 license = {text = "Apache-2.0"}
