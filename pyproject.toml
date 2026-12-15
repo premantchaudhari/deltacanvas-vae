@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deltacanvas-vae"
+version = "0.2.1"
+description = "Training-free block-sparse 3D Causal Conv VAE decoder (Temporal Delta + Masked Edit modes) for Wan 2.1 (16-ch) and Wan 2.2 TI2V-5B (48-ch)."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Premant Chaudhari"},
+]
+keywords = [
+    "wan2.1",
+    "wan2.2",
+    "vace",
+    "vae",
+    "video-generation",
+    "video-inpainting",
+    "lip-sync",
+    "diffusers",
+    "triton",
+    "sparse-convolution",
+    "comfyui",
+    "vllm-omni",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch>=2.3.0",
+    "triton>=2.3.0",
+    "diffusers>=0.32.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["deltacanvas_vae*"]
