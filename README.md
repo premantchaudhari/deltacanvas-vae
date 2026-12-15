@@ -11,7 +11,7 @@ DeltaCanvas-VAE ships two unified, zero-retraining modes using exact stock weigh
 ## Quickstart
 
 ```bash
-pip install git+https://github.com/<your-username>/deltacanvas-vae.git
+pip install git+https://github.com/premantchaudhari/deltacanvas-vae.git
 ```
 
 ### Mode 1: One-Line Temporal Sparse Decoding (T2V / I2V / 4-Step Streaming)
